@@ -222,6 +222,92 @@ export default function SchematicToolbar ({
   }
 
   const [shareDialogOpen, setShareDialogOpen] = React.useState(false)
+  const [createSubcircuitOpen, setCreateSubcircuitOpen] = React.useState(false)
+  const [subcircuitName, setSubcircuitName] = React.useState('')
+  const [subcircuitNameError, setSubcircuitNameError] = React.useState('')
+  const [inputPins, setInputPins] = React.useState('')
+  const [outputPins, setOutputPins] = React.useState('')
+  const [pinError, setPinError] = React.useState('')
+  const handleCreateSubcircuitClick = () => {
+    setSubcircuitName('')
+    setSubcircuitNameError('')
+    setCreateSubcircuitOpen(true)
+  }
+
+  const handleCreateSubcircuitClose = () => {
+    setCreateSubcircuitOpen(false)
+    setSubcircuitName('')
+    setSubcircuitNameError('')
+  }
+
+  const handleCreateSubcircuit = () => {
+    const name = subcircuitName.trim()
+    const validName = /^[A-Za-z_][A-Za-z0-9_]*$/
+
+    if (!name) {
+      setSubcircuitNameError('Subcircuit name is required.')
+      return
+    }
+
+    if (!validName.test(name)) {
+      setSubcircuitNameError('Enter a valid subcircuit name.')
+      return
+    }
+
+    const inputs = inputPins.split(',').map(pin => pin.trim()).filter(Boolean)
+    const outputs = outputPins.split(',').map(pin => pin.trim()).filter(Boolean)
+    const allPins = [...inputs, ...outputs]
+
+    if (allPins.length === 0) {
+      setPinError('Enter at least one input or output pin.')
+      return
+    }
+
+    if (allPins.some(pin => !validName.test(pin))) {
+      setPinError('Pin names must start with a letter or underscore and contain only letters, numbers or underscores.')
+      return
+    }
+
+    const normalizedPins = allPins.map(pin => pin.toLowerCase())
+    if (new Set(normalizedPins).size !== normalizedPins.length) {
+      setPinError('Pin names must be unique.')
+      return
+    }
+
+    const schematic = schematicStore.getState()
+
+    if (!schematic.components || schematic.components.length === 0) {
+      setMessage('Add at least one component to the schematic before creating a subcircuit.')
+      setSnacOpen(true)
+      return
+    }
+
+    const subcircuitDraft = {
+      name,
+      inputs,
+      outputs,
+      components: schematic.components,
+      wires: schematic.wires,
+      probes: schematic.probes
+    }
+
+    console.log('Subcircuit draft prepared:', {
+      name: subcircuitDraft.name,
+      inputs: subcircuitDraft.inputs,
+      outputs: subcircuitDraft.outputs,
+      componentCount: subcircuitDraft.components.length,
+      wireCount: subcircuitDraft.wires.length,
+      probeCount: subcircuitDraft.probes.length
+    })
+
+    setSubcircuitNameError('')
+    setPinError('')
+    setMessage(
+      `Subcircuit "${name}" prepared with ${schematic.components.length} components.`
+    )
+    setSnacOpen(true)
+    handleCreateSubcircuitClose()
+  }
 
   const hashSplit = window.location.hash.split('?')
   let urlParams = new URLSearchParams('')
@@ -259,7 +345,7 @@ export default function SchematicToolbar ({
         setMessage('Circuit is now public!')
         setSnacOpen(true)
       })
-      .catch((err) => {
+      .catch(() => {
         setMessage('Login required to share circuits.')
         setSnacOpen(true)
       })
@@ -268,8 +354,8 @@ export default function SchematicToolbar ({
   const handleSave = (version, newSave, save_id) => {
     if (!newSave) {
       const hashIndex = window.location.href.indexOf('#')
-      const searchString = hashIndex !== -1 
-        ? window.location.href.slice(hashIndex).split('?')[1] 
+      const searchString = hashIndex !== -1
+        ? window.location.href.slice(hashIndex).split('?')[1]
         : window.location.href.split('?')[1]
       const query = searchString ? queryString.parse(searchString) : {}
       const id = query.id || ''
@@ -1093,7 +1179,7 @@ export default function SchematicToolbar ({
                   const statusRes = await fetch('/api/simulation/status/' + taskId, { headers })
                   const statusData = await statusRes.json()
                   if (statusData.state === 'PROGRESS' || statusData.state === 'PENDING') {
-                    await new Promise(function (r) { setTimeout(r, 1000) })
+                    await new Promise(function (resolve) { setTimeout(resolve, 1000) })
                     tries++
                     continue
                   }
@@ -1138,6 +1224,18 @@ export default function SchematicToolbar ({
           <SaveOutlinedIcon fontSize="small" />
         </IconButton>
       </Tooltip>}
+      {(!ltiId || !ltiNonce) && (
+        <Tooltip title="Create Subcircuit">
+          <IconButton
+            color="inherit"
+            className={classes.tools}
+            size="small"
+            onClick={handleCreateSubcircuitClick}
+          >
+            <LibraryAddRoundedIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
+      )}
       {(!ltiId || !ltiNonce) && <Tooltip title="Share Circuit">
         <IconButton
           color="inherit"
@@ -1160,12 +1258,12 @@ export default function SchematicToolbar ({
                   This link will only work if you have saved and shared this circuit.
                 </Alert>
                 <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                  <TextField 
-                    readOnly 
-                    fullWidth 
-                    value={shareUrl} 
-                    variant="outlined" 
-                    size="small" 
+                  <TextField
+                    readOnly
+                    fullWidth
+                    value={shareUrl}
+                    variant="outlined"
+                    size="small"
                   />
                   <Button variant="contained" color="primary" onClick={handleCopyLink} style={{ whiteSpace: 'nowrap' }}>
                     Copy Link
@@ -1180,6 +1278,80 @@ export default function SchematicToolbar ({
           </DialogActions>
         </Dialog>
       )}
+      {createSubcircuitOpen && (
+        <Dialog
+          open={createSubcircuitOpen}
+          onClose={handleCreateSubcircuitClose}
+          aria-labelledby="create-subcircuit-title"
+        >
+          <DialogTitle id="create-subcircuit-title">
+           Create Subcircuit
+          </DialogTitle>
+
+          <DialogContent>
+            <TextField
+              autoFocus
+              fullWidth
+              label="Subcircuit Name"
+              variant="outlined"
+              margin="dense"
+              value={subcircuitName}
+              onChange={(event) => {
+                setSubcircuitName(event.target.value)
+                setSubcircuitNameError('')
+              }}
+              error={Boolean(subcircuitNameError)}
+              helperText={
+                subcircuitNameError ||
+             'Enter a name for your reusable circuit.'
+              }
+            />
+
+            <TextField
+              fullWidth
+              label="Input Pins"
+              placeholder="e.g. IN, CLK"
+              helperText="Enter comma-separated input pin names."
+              margin="dense"
+              variant="outlined"
+              value={inputPins}
+              onChange={(event) => {
+                setInputPins(event.target.value)
+                setPinError('')
+              }}
+            />
+
+            <TextField
+              fullWidth
+              label="Output Pins"
+              placeholder="e.g. OUT, DATA"
+              helperText={pinError || 'Enter comma-separated output pin names.'}
+              error={Boolean(pinError)}
+              margin="dense"
+              variant="outlined"
+              value={outputPins}
+              onChange={(event) => {
+                setOutputPins(event.target.value)
+                setPinError('')
+              }}
+            />
+          </DialogContent>
+
+          <DialogActions>
+            <Button onClick={handleCreateSubcircuitClose}>
+             Cancel
+            </Button>
+            <Button
+              color="primary"
+              variant="contained"
+              onClick={handleCreateSubcircuit}
+            >
+            Create
+            </Button>
+          </DialogActions>
+        </Dialog>
+      )}
+
       {message && (
         <SimpleSnackbar
           open={snacOpen}
