@@ -119,11 +119,11 @@ class IsComponentOwner(BasePermission):
                 return True
         return False
 
-
-class LibraryComponentViewSet(viewsets.ReadOnlyModelViewSet):
+class LibraryComponentViewSet(viewsets.ModelViewSet):
     """
      Listing All Library Details
     """
+    http_method_names = ['get', 'post', 'head', 'options']
     permission_classes = (IsComponentOwner,)
     queryset = LibraryComponent.objects.all()
     serializer_class = LibraryComponentSerializer

@@ -57,7 +57,11 @@ class LibraryComponentSerializer(serializers.HyperlinkedModelSerializer):
             'data_link',
             'full_name',
             'keyword',
-            'alternate_component'
+            'alternate_component',
+            'is_subcircuit',
+            'schematic_data',
+            'input_pins',
+            'output_pins',
         )
 
 

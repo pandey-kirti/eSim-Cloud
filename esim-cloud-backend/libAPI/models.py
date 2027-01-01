@@ -78,6 +78,11 @@ class LibraryComponent(models.Model):
     full_name = models.CharField(max_length=200)
     keyword = models.CharField(max_length=200)
     symbol_prefix = models.CharField(max_length=10)
+    # Subcircuit-specific fields
+    is_subcircuit = models.BooleanField(default=False)
+    schematic_data = models.TextField(blank=True, default='')
+    input_pins = models.TextField(blank=True, default='[]')
+    output_pins = models.TextField(blank=True, default='[]')
     component_library = models.ForeignKey(
         Library, on_delete=models.CASCADE, null=False, related_name='library')
 
